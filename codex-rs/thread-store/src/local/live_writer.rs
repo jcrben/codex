@@ -288,12 +288,13 @@ async fn seal_realtime_records(
     if !seals.committed.contains(&id) {
         let mut items = into_persisted_rollout_items(items, history_mode);
         let next = codex_rollout::stamp_item_ordinals(*cursor, &mut items);
+        // Keep retry state aligned with the recorder batch while its write acknowledgement is pending.
+        *cursor = next;
+        seals.pending = Some(id.clone());
         recorder
             .record_canonical_items(&items)
             .await
             .map_err(thread_store_io_error)?;
-        *cursor = next;
-        seals.pending = Some(id.clone());
         recorder.flush().await.map_err(thread_store_io_error)?;
         seals.pending = None;
         seals.committed.insert(id);
@@ -555,12 +556,12 @@ async fn write_and_project(
                 return Ok(());
             }
             let next = codex_rollout::stamp_item_ordinals(*cursor, &mut items);
+            // The recorder retains the batch when persistence recovery fails.
+            *cursor = next;
             recorder
                 .record_canonical_items(&items)
                 .await
                 .map_err(thread_store_io_error)?;
-            // Once queued, the recorder owns the batch even if flush is cancelled or retried.
-            *cursor = next;
             recorder.flush().await.map_err(thread_store_io_error)?;
         }
         RolloutWriteOp::Persist => recorder.persist().await.map_err(thread_store_io_error)?,
