@@ -3550,12 +3550,12 @@ async fn assert_recovered_rollout(rollout_path: &Path, before_unlink: &[u8]) {
     assert_eq!(parse_errors, 0);
     assert!(matches!(items.first(), Some(RolloutItem::SessionMeta(_))));
     assert!(matches!(
-        items.get(1),
-        Some(RolloutItem::EventMsg(EventMsg::TurnStarted(event))) if event.turn_id == "turn-1"
+        items.get(1).and_then(RolloutItem::event_msg),
+        Some(EventMsg::TurnStarted(event)) if event.turn_id == "turn-1"
     ));
     assert!(matches!(
-        items.get(2),
-        Some(RolloutItem::EventMsg(EventMsg::TurnComplete(event))) if event.turn_id == "turn-1"
+        items.get(2).and_then(RolloutItem::event_msg),
+        Some(EventMsg::TurnComplete(event)) if event.turn_id == "turn-1"
     ));
 }
 
